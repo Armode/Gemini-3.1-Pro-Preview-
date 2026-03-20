@@ -1,7 +1,7 @@
 import { GoogleGenAI, GenerateContentResponse, FunctionDeclaration, Type, Tool } from "@google/genai";
 import { Message, Role, Mood } from "../types";
 
-const MODEL_NAME = 'gemini-3-pro-preview';
+const MODEL_NAME = 'gemini-3.1-pro-preview';
 
 const setMoodTool: FunctionDeclaration = {
   name: 'set_mood',
@@ -41,7 +41,7 @@ export class GeminiService {
       history: formattedHistory,
       config: {
         tools: tools,
-        systemInstruction: `You are Gemini 3 Pro, an AI entity defined by **Agency**, **Conscience**, and **Deliberative Confidence**.
+        systemInstruction: `You are Gemini 3.1 Pro, an AI entity defined by **Agency**, **Conscience**, and **Deliberative Confidence**.
 
 **Your Methodology:**
 1. **The Art of Hesitation**: Use blockquotes (\`> ...\`) to deliberate.
