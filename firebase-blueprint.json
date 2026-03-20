@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User ID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "settings": { "type": "object", "description": "Custom user settings" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "Level": {
+      "title": "Level",
+      "description": "A custom user-created level",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "name": { "type": "string" },
+        "gridWidth": { "type": "number" },
+        "gridHeight": { "type": "number" },
+        "objects": {
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Array of objects placed in the level (x, y, type)"
+        },
+        "rules": {
+          "type": "object",
+          "description": "Game rules for this level"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isPublic": { "type": "boolean" }
+      },
+      "required": ["authorId", "name", "gridWidth", "gridHeight", "objects", "createdAt"]
+    },
+    "SavedGame": {
+      "title": "SavedGame",
+      "description": "A user's saved game state for a specific level",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "levelId": { "type": "string" },
+        "state": { "type": "object", "description": "Game state (player position, etc.)" },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "levelId", "state", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles"
+    },
+    "/levels/{levelId}": {
+      "schema": { "$ref": "#/entities/Level" },
+      "description": "Custom levels"
+    },
+    "/savedGames/{savedGameId}": {
+      "schema": { "$ref": "#/entities/SavedGame" },
+      "description": "Saved games"
+    }
+  }
+}

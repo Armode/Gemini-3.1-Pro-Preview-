@@ -1,20 +1,34 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import LZString from 'lz-string';
-import { Message, Role, Mood } from './types';
+import { Message, Role, Mood, Level } from './types';
 import { geminiService } from './services/gemini';
 import ChatMessage from './components/ChatMessage';
 import ChatInput from './components/ChatInput';
 import { TerminalSimulator } from './components/TerminalSimulator';
 import { WarpAnalysis } from './components/WarpAnalysis';
+import { LevelBrowser } from './components/LevelBrowser';
+import { LevelEditor } from './components/LevelEditor';
+import { GamePlayer } from './components/GamePlayer';
+import { UserProfile } from './components/UserProfile';
+import { auth, loginWithGoogle, logout, db } from './firebase';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { LogIn, LogOut, Gamepad2, MessageSquare, User as UserIcon } from 'lucide-react';
 
 export interface ViewConfig {
   density: 'comfortable' | 'compact';
   width: 'standard' | 'wide' | 'full';
 }
 
+type AppView = 'chat' | 'level-browser' | 'level-editor' | 'level-player' | 'profile';
+
 const App: React.FC = () => {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [currentView, setCurrentView] = useState<AppView>('chat');
+  const [playingLevel, setPlayingLevel] = useState<Level | null>(null);
+
   const [messages, setMessages] = useState<Message[]>(() => {
     // 1. Check URL for shared chat
     const hash = window.location.hash;
@@ -71,6 +85,26 @@ const App: React.FC = () => {
   const [shareLink, setShareLink] = useState<string | null>(null);
   const [mood, setMood] = useState<Mood>('dark');
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      if (currentUser) {
+        // Create user profile if it doesn't exist
+        const userRef = doc(db, 'users', currentUser.uid);
+        const userSnap = await getDoc(userRef);
+        if (!userSnap.exists()) {
+          await setDoc(userRef, {
+            uid: currentUser.uid,
+            displayName: currentUser.displayName || 'Anonymous User',
+            email: currentUser.email || '',
+            createdAt: new Date().toISOString()
+          });
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('chat_history', JSON.stringify(messages));
@@ -351,6 +385,47 @@ const App: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center space-x-2 sm:space-x-4">
+          {/* Navigation */}
+          <button
+            onClick={() => setCurrentView('chat')}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-medium transition-colors ${currentView === 'chat' ? 'bg-indigo-600 text-white' : `${subTextClass} ${buttonHoverClass}`}`}
+          >
+            <MessageSquare size={16} /> Chat
+          </button>
+          <button
+            onClick={() => setCurrentView('level-browser')}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-medium transition-colors ${currentView === 'level-browser' ? 'bg-indigo-600 text-white' : `${subTextClass} ${buttonHoverClass}`}`}
+          >
+            <Gamepad2 size={16} /> Levels
+          </button>
+
+          {/* Auth */}
+          {user ? (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentView('profile')}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-medium transition-colors ${currentView === 'profile' ? 'bg-indigo-600 text-white' : `${subTextClass} ${buttonHoverClass}`}`}
+                title="Profile"
+              >
+                <UserIcon size={16} /> Profile
+              </button>
+              <button
+                onClick={logout}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-medium transition-colors ${subTextClass} ${buttonHoverClass}`}
+                title={`Logged in as ${user.displayName || user.email}`}
+              >
+                <LogOut size={16} /> Logout
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={loginWithGoogle}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-medium transition-colors ${subTextClass} ${buttonHoverClass}`}
+            >
+              <LogIn size={16} /> Login
+            </button>
+          )}
+
            {/* Display Settings Toggle */}
            <div className="relative">
             <button
@@ -457,42 +532,98 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Chat Area */}
-      <main 
-        ref={scrollRef}
-        className={`flex-1 overflow-y-auto custom-scrollbar p-2 sm:p-4 md:p-8 space-y-4 sm:space-y-6 ${viewConfig.density === 'compact' ? 'text-sm' : ''}`}
-        onClick={() => setShowSettings(false)}
-      >
-        <div className={`${getContainerMaxWidth()} mx-auto space-y-4 sm:space-y-8 transition-all duration-300`}>
-          {messages.map((message) => (
-            <ChatMessage key={message.id} message={message} density={viewConfig.density} mood={mood} />
-          ))}
-          
-          {/* Typing Indicator */}
-          {isTyping && messages.length > 0 && messages[messages.length - 1].role === Role.MODEL && !messages[messages.length - 1].content && (
-             <div className="flex items-start space-x-3 sm:space-x-4">
-                <div className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center border ${isLight ? 'bg-white border-slate-200' : 'bg-slate-800 border-slate-700'}`}>
-                   <i className={`fas fa-robot text-xs ${isLight ? 'text-indigo-600' : 'text-white'}`}></i>
-                </div>
-                <div className={`border px-4 py-3 rounded-2xl rounded-tl-none text-sm flex items-center space-x-1.5 h-[46px] ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                   <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${isLight ? 'bg-slate-400' : 'bg-slate-500'}`} style={{ animationDelay: '0ms' }}></div>
-                   <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${isLight ? 'bg-slate-400' : 'bg-slate-500'}`} style={{ animationDelay: '150ms' }}></div>
-                   <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${isLight ? 'bg-slate-400' : 'bg-slate-500'}`} style={{ animationDelay: '300ms' }}></div>
-                </div>
-             </div>
-          )}
-        </div>
-      </main>
+      {/* Main Content Area */}
+      {currentView === 'chat' && (
+        <>
+          <main 
+            ref={scrollRef}
+            className={`flex-1 overflow-y-auto custom-scrollbar p-2 sm:p-4 md:p-8 space-y-4 sm:space-y-6 ${viewConfig.density === 'compact' ? 'text-sm' : ''}`}
+            onClick={() => setShowSettings(false)}
+          >
+            <div className={`${getContainerMaxWidth()} mx-auto space-y-4 sm:space-y-8 transition-all duration-300`}>
+              {messages.map((message) => (
+                <ChatMessage key={message.id} message={message} density={viewConfig.density} mood={mood} />
+              ))}
+              
+              {/* Typing Indicator */}
+              {isTyping && messages.length > 0 && messages[messages.length - 1].role === Role.MODEL && !messages[messages.length - 1].content && (
+                 <div className="flex items-start space-x-3 sm:space-x-4">
+                    <div className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center border ${isLight ? 'bg-white border-slate-200' : 'bg-slate-800 border-slate-700'}`}>
+                       <i className={`fas fa-robot text-xs ${isLight ? 'text-indigo-600' : 'text-white'}`}></i>
+                    </div>
+                    <div className={`border px-4 py-3 rounded-2xl rounded-tl-none text-sm flex items-center space-x-1.5 h-[46px] ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
+                       <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${isLight ? 'bg-slate-400' : 'bg-slate-500'}`} style={{ animationDelay: '0ms' }}></div>
+                       <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${isLight ? 'bg-slate-400' : 'bg-slate-500'}`} style={{ animationDelay: '150ms' }}></div>
+                       <div className={`w-1.5 h-1.5 rounded-full animate-bounce ${isLight ? 'bg-slate-400' : 'bg-slate-500'}`} style={{ animationDelay: '300ms' }}></div>
+                    </div>
+                 </div>
+              )}
+            </div>
+          </main>
 
-      {/* Input Area */}
-      <div className={`p-2 sm:p-4 md:p-6 border-t shrink-0 transition-colors duration-500 ${inputContainerClass}`}>
-        <div className={`${getContainerMaxWidth()} mx-auto transition-all duration-300`}>
-          <ChatInput onSend={handleSendMessage} disabled={isTyping} density={viewConfig.density} mood={mood} />
-          <p className={`text-center text-[10px] sm:text-xs mt-3 sm:mt-4 px-2 ${subTextClass}`}>
-            Gemini may display inaccurate info, including about people, so double-check its responses.
-          </p>
-        </div>
-      </div>
+          {/* Input Area */}
+          <div className={`p-2 sm:p-4 md:p-6 border-t shrink-0 transition-colors duration-500 ${inputContainerClass}`}>
+            <div className={`${getContainerMaxWidth()} mx-auto transition-all duration-300`}>
+              <ChatInput onSend={handleSendMessage} disabled={isTyping} density={viewConfig.density} mood={mood} />
+              <p className={`text-center text-[10px] sm:text-xs mt-3 sm:mt-4 px-2 ${subTextClass}`}>
+                Gemini may display inaccurate info, including about people, so double-check its responses.
+              </p>
+            </div>
+          </div>
+        </>
+      )}
+
+      {currentView === 'level-browser' && (
+        <main className="flex-1 overflow-hidden p-4 md:p-8">
+          <div className={`${getContainerMaxWidth()} mx-auto h-full`}>
+            <LevelBrowser 
+              onCreateNew={() => setCurrentView('level-editor')}
+              onPlayLevel={(level) => {
+                setPlayingLevel(level);
+                setCurrentView('level-player');
+              }}
+            />
+          </div>
+        </main>
+      )}
+
+      {currentView === 'level-editor' && (
+        <main className="flex-1 overflow-hidden p-4 md:p-8">
+          <div className={`${getContainerMaxWidth()} mx-auto h-full`}>
+            <LevelEditor 
+              onBack={() => setCurrentView('level-browser')}
+              onTestLevel={(level) => {
+                setPlayingLevel(level);
+                setCurrentView('level-player');
+              }}
+            />
+          </div>
+        </main>
+      )}
+
+      {currentView === 'level-player' && playingLevel && (
+        <main className="flex-1 overflow-hidden p-4 md:p-8">
+          <div className={`${getContainerMaxWidth()} mx-auto h-full`}>
+            <GamePlayer 
+              level={playingLevel}
+              onBack={() => setCurrentView('level-browser')}
+            />
+          </div>
+        </main>
+      )}
+
+      {currentView === 'profile' && (
+        <main className="flex-1 overflow-hidden p-4 md:p-8">
+          <div className={`${getContainerMaxWidth()} mx-auto h-full`}>
+            <UserProfile 
+              onPlayLevel={(level) => {
+                setPlayingLevel(level);
+                setCurrentView('level-player');
+              }}
+            />
+          </div>
+        </main>
+      )}
 
       {/* Clear Chat Confirmation Dialog */}
       {showClearConfirm && (
