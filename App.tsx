@@ -54,7 +54,7 @@ const App: React.FC = () => {
       {
         id: 'welcome',
         role: Role.MODEL,
-        content: "Hello! I'm Gemini 3 Pro. How can I help you today?",
+        content: "Hello! I'm Gemini 3.1 Pro. How can I help you today?",
         timestamp: new Date(),
       }
     ];
@@ -343,7 +343,7 @@ const App: React.FC = () => {
             <i className="fas fa-robot text-white text-lg sm:text-xl"></i>
           </div>
           <div className="min-w-0">
-            <h1 className={`text-base sm:text-lg font-bold leading-tight truncate ${textClass}`}>Gemini 3 Pro</h1>
+            <h1 className={`text-base sm:text-lg font-bold leading-tight truncate ${textClass}`}>Gemini 3.1 Pro</h1>
             <div className="flex items-center">
               <span className={`w-2 h-2 ${hasKey ? 'bg-green-500' : 'bg-yellow-500'} rounded-full mr-2 shrink-0`}></span>
               <span className={`text-xs ${subTextClass} truncate`}>{hasKey ? 'System Ready' : 'Key Needed'}</span>
